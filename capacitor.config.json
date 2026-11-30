@@ -1,0 +1,6 @@
+{
+  "appId": "com.morningroute.app",
+  "appName": "Morning Route",
+  "webDir": "www",
+  "ios": { "contentInset": "never" }
+}

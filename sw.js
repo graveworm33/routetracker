@@ -3,10 +3,12 @@
 // - Map pictures (tiles) you have looked at are remembered, so those areas still show offline.
 // - Route lookups are never cached; they need a signal.
 
-const VERSION = "v1";
-const APP_CACHE = "app-" + VERSION;
-const CDN_CACHE = "cdn-" + VERSION;
-const TILE_CACHE = "tiles-" + VERSION;
+// Bump APP_VERSION whenever index.html changes so phones pick up the new app straight away.
+// CDN and tile caches keep their own version so your saved map areas are not wiped by app updates.
+const APP_VERSION = "v2";
+const APP_CACHE = "app-" + APP_VERSION;
+const CDN_CACHE = "cdn-v1";
+const TILE_CACHE = "tiles-v1";
 const MAX_TILES = 800;
 
 const APP_FILES = [
@@ -34,7 +36,8 @@ const TILE_HOSTS = ["tile.openstreetmap.org", "server.arcgisonline.com"];
 self.addEventListener("install", event => {
   event.waitUntil((async () => {
     const app = await caches.open(APP_CACHE);
-    await app.addAll(APP_FILES);
+    // "reload" skips the browser HTTP cache so the fresh files are saved, not an old copy
+    await Promise.all(APP_FILES.map(f => app.add(new Request(f, { cache: "reload" }))));
     const cdn = await caches.open(CDN_CACHE);
     // Save each file on its own so one failure doesn't stop the rest
     await Promise.all(CDN_FILES.map(u =>
