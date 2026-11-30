@@ -103,11 +103,22 @@ document.getElementById("track").onclick = () => {
   trailPath = [];
   if (trail) trail.remove();
   trail = L.polyline([], { color: "#e53935", weight: 5 }).addTo(map);
+  if (!navigator.geolocation) { info("This browser has no location support."); return; }
   btn.textContent = "Stop";
+  info("Waiting for GPS... allow location if asked.");
   watchId = navigator.geolocation.watchPosition(p => {
     const ll = [p.coords.latitude, p.coords.longitude];
     trailPath.push(ll); trail.setLatLngs(trailPath); map.panTo(ll);
-  }, () => info("GPS error"), { enableHighAccuracy: true });
+    info("Recording... " + trailPath.length + " points");
+  }, err => {
+    const why = err.code === 1 ? "Location is blocked. Allow it for this site in your browser settings."
+              : err.code === 2 ? "Position unavailable. Turn on Location in your phone settings and go outside or near a window."
+              : err.code === 3 ? "GPS timed out. Try again with a clearer view of the sky."
+              : err.message;
+    info("GPS error (" + err.code + "): " + why);
+    if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
+    btn.textContent = "Record run";
+  }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
 };
 </script>
 </body>
