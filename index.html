@@ -4,13 +4,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Morning Route</title>
+<meta name="theme-color" content="#111111">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Morning Route">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <style>
-  html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; }
-  #map { position: absolute; inset: 0 0 96px 0; }
-  #bar { position: absolute; left: 0; right: 0; bottom: 0; height: 96px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+  html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; background: #111; }
+  #map { position: absolute; top: 0; left: 0; right: 0; bottom: calc(96px + env(safe-area-inset-bottom)); }
+  #bar { position: absolute; left: 0; right: 0; bottom: 0; height: calc(96px + env(safe-area-inset-bottom));
+         padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
          box-sizing: border-box; background: #111; color: #fff; display: flex; flex-direction: column; gap: 6px; }
-  #info { font-size: 14px; }
+  #info { font-size: 14px; min-height: 18px; }
   .row { display: flex; gap: 6px; }
   button { flex: 1; padding: 10px 4px; border: 0; border-radius: 8px; font-size: 14px; background: #2d7ff9; color: #fff; }
   button.alt { background: #444; }
@@ -24,102 +33,181 @@
     <button id="save">Save</button>
     <button id="undo" class="alt">Undo</button>
     <button id="clear" class="alt">Clear</button>
+    <button id="me" class="alt">Me</button>
     <button id="track" class="alt">Record run</button>
   </div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
 <script>
-const KEY = "morningRoute";
+const KEY = "morningRoute";          // saved tap points
+const LINE_KEY = "morningRouteLine"; // saved route line + distance (so it shows offline)
+
 const map = L.map("map").setView([-26.2041, 28.0473], 14);
-// Primary map: standard OpenStreetMap tiles (free, no key; works from a hosted https page)
+
+// Primary map: standard OpenStreetMap tiles (free, no key)
 const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
   maxZoom: 19, attribution: "&copy; OpenStreetMap contributors"
 }).addTo(map);
 
-// Backup map: Esri street tiles, used automatically if the first one fails
+// Backup map: Esri street tiles, used automatically if the first one fails while online
 const esri = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
   maxZoom: 19, attribution: "Tiles &copy; Esri"
 });
 let usingBackup = false;
 osm.on("tileerror", () => {
-  if (usingBackup) return;
+  if (usingBackup || !navigator.onLine) return;
   usingBackup = true;
   map.removeLayer(osm);
   esri.addTo(map);
 });
 
-let points = [];            // [lat, lng]
-let markers = [], routeLine = null;
+let points = [];                 // [lat, lng]
+let line = null;                 // { geometry, distance } of the current routed line
+let markers = [], routeLayer = null, meMarker = null;
 let watchId = null, trail = null, trailPath = [];
 
 const info = t => document.getElementById("info").textContent = t;
+const km = m => (m / 1000).toFixed(2) + " km";
 
+// ---- load saved route ----
 try { points = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { points = []; }
-if (points.length) draw(); else locate();
-
-map.on("click", e => { points.push([e.latlng.lat, e.latlng.lng]); draw(); });
-
-function locate() {
-  navigator.geolocation && navigator.geolocation.getCurrentPosition(
-    p => map.setView([p.coords.latitude, p.coords.longitude], 15), () => {});
+try { line = JSON.parse(localStorage.getItem(LINE_KEY)); } catch (e) { line = null; }
+if (points.length) {
+  show();
+  if (line && line.geometry) {
+    info("Saved route: " + km(line.distance));
+  } else {
+    route();
+  }
+  fitRoute();
+} else {
+  locate();
 }
 
-async function draw() {
+map.on("click", e => { points.push([e.latlng.lat, e.latlng.lng]); line = null; route(); });
+
+// ---- location ----
+function locate() {
+  if (!navigator.geolocation) return;
+  navigator.geolocation.getCurrentPosition(p => {
+    map.setView([p.coords.latitude, p.coords.longitude], 15);
+    showMe(p);
+  }, () => {});
+}
+
+function showMe(p) {
+  const ll = [p.coords.latitude, p.coords.longitude];
+  if (meMarker) meMarker.setLatLng(ll);
+  else meMarker = L.circleMarker(ll, { radius: 8, color: "#fff", weight: 3, fillColor: "#e53935", fillOpacity: 1 }).addTo(map);
+}
+
+document.getElementById("me").onclick = () => {
+  if (!navigator.geolocation) { info("This browser has no location support."); return; }
+  info("Finding you...");
+  navigator.geolocation.getCurrentPosition(p => {
+    map.setView([p.coords.latitude, p.coords.longitude], 16);
+    showMe(p);
+    info("You are here.");
+  }, err => info(geoMessage(err)), { enableHighAccuracy: true, timeout: 20000 });
+};
+
+function geoMessage(err) {
+  const why = err.code === 1 ? "Location is blocked. Allow it for this site in your browser settings."
+            : err.code === 2 ? "Position unavailable. Turn on Location in your phone settings and go outside or near a window."
+            : err.code === 3 ? "GPS timed out. Try again with a clearer view of the sky."
+            : err.message;
+  return "GPS error (" + err.code + "): " + why;
+}
+
+// ---- drawing the route ----
+function fitRoute() {
+  try {
+    if (routeLayer && routeLayer.getBounds && routeLayer.getBounds().isValid()) map.fitBounds(routeLayer.getBounds(), { padding: [30, 30] });
+    else if (points.length) map.fitBounds(L.latLngBounds(points), { padding: [30, 30] });
+  } catch (e) {}
+}
+
+function show() {
   markers.forEach(m => m.remove()); markers = [];
-  if (routeLine) { routeLine.remove(); routeLine = null; }
+  if (routeLayer) { routeLayer.remove(); routeLayer = null; }
   points.forEach(p => markers.push(L.marker(p).addTo(map)));
+  if (line && line.geometry) {
+    routeLayer = L.geoJSON(line.geometry, { style: { color: "#2d7ff9", weight: 5 } }).addTo(map);
+  } else if (points.length > 1) {
+    routeLayer = L.polyline(points, { color: "#2d7ff9", weight: 5, dashArray: "6 8" }).addTo(map);
+  }
+}
+
+async function route() {
+  show();
   if (points.length < 2) { info(points.length + " point(s). Add at least 2."); return; }
 
-  // Free public OSRM server with a walking/foot profile (no key needed)
+  // Free public routing server with a walking/foot profile (no key needed)
   const coords = points.map(p => p[1] + "," + p[0]).join(";");
   const url = "https://routing.openstreetmap.de/routed-foot/route/v1/driving/" + coords + "?overview=full&geometries=geojson";
   try {
     const r = await fetch(url);
     const d = await r.json();
     if (d.code !== "Ok") throw new Error(d.code);
-    routeLine = L.geoJSON(d.routes[0].geometry, { style: { color: "#2d7ff9", weight: 5 } }).addTo(map);
-    info("Distance: " + (d.routes[0].distance / 1000).toFixed(2) + " km");
+    line = { geometry: d.routes[0].geometry, distance: d.routes[0].distance };
+    show();
+    info("Distance: " + km(line.distance));
   } catch (e) {
-    // Fallback: straight lines if the routing server is unreachable
-    routeLine = L.polyline(points, { color: "#2d7ff9", weight: 5, dashArray: "6 8" }).addTo(map);
-    info("Routing failed (" + e.message + "), showing straight lines.");
+    line = null;
+    show();
+    info(navigator.onLine
+      ? "Routing failed (" + e.message + "), showing straight lines."
+      : "No signal, showing straight lines. Paths will snap to roads when you are online.");
   }
 }
 
+// ---- buttons ----
 document.getElementById("save").onclick = () => {
-  try { localStorage.setItem(KEY, JSON.stringify(points)); info("Saved. It loads every time you open the app."); }
-  catch (e) { info("Could not save."); }
+  try {
+    localStorage.setItem(KEY, JSON.stringify(points));
+    if (line) localStorage.setItem(LINE_KEY, JSON.stringify(line)); else localStorage.removeItem(LINE_KEY);
+    info("Saved. It loads every time you open the app" + (line ? ", even with no signal." : "."));
+  } catch (e) { info("Could not save."); }
 };
-document.getElementById("undo").onclick = () => { points.pop(); draw(); };
-document.getElementById("clear").onclick = () => { points = []; draw(); info("Cleared."); };
+document.getElementById("undo").onclick = () => { points.pop(); line = null; route(); };
+document.getElementById("clear").onclick = () => {
+  points = []; line = null; show();
+  try { localStorage.removeItem(KEY); localStorage.removeItem(LINE_KEY); } catch (e) {}
+  info("Cleared.");
+};
 
-// Optional: record the path you actually run (keep the screen on)
+// Optional: record the path you actually run (keep the screen on). GPS works without mobile data.
 document.getElementById("track").onclick = () => {
   const btn = document.getElementById("track");
   if (watchId !== null) {
-    navigator.geolocation.clearWatch(watchId); watchId = null; btn.textContent = "Record run"; return;
+    navigator.geolocation.clearWatch(watchId); watchId = null; btn.textContent = "Record run";
+    info("Stopped. " + trailPath.length + " points recorded.");
+    return;
   }
+  if (!navigator.geolocation) { info("This browser has no location support."); return; }
   trailPath = [];
   if (trail) trail.remove();
   trail = L.polyline([], { color: "#e53935", weight: 5 }).addTo(map);
-  if (!navigator.geolocation) { info("This browser has no location support."); return; }
   btn.textContent = "Stop";
   info("Waiting for GPS... allow location if asked.");
   watchId = navigator.geolocation.watchPosition(p => {
     const ll = [p.coords.latitude, p.coords.longitude];
-    trailPath.push(ll); trail.setLatLngs(trailPath); map.panTo(ll);
+    trailPath.push(ll); trail.setLatLngs(trailPath); map.panTo(ll); showMe(p);
     info("Recording... " + trailPath.length + " points");
   }, err => {
-    const why = err.code === 1 ? "Location is blocked. Allow it for this site in your browser settings."
-              : err.code === 2 ? "Position unavailable. Turn on Location in your phone settings and go outside or near a window."
-              : err.code === 3 ? "GPS timed out. Try again with a clearer view of the sky."
-              : err.message;
-    info("GPS error (" + err.code + "): " + why);
+    info(geoMessage(err));
     if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
     btn.textContent = "Record run";
   }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
 };
+
+// ---- offline support ----
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  });
+}
 </script>
 </body>
 </html>
