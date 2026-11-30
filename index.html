@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Morning Route</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<style>
+  html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; }
+  #map { position: absolute; inset: 0 0 96px 0; }
+  #bar { position: absolute; left: 0; right: 0; bottom: 0; height: 96px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+         box-sizing: border-box; background: #111; color: #fff; display: flex; flex-direction: column; gap: 6px; }
+  #info { font-size: 14px; }
+  .row { display: flex; gap: 6px; }
+  button { flex: 1; padding: 10px 4px; border: 0; border-radius: 8px; font-size: 14px; background: #2d7ff9; color: #fff; }
+  button.alt { background: #444; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="bar">
+  <div id="info">Tap the map to add points. The route follows footpaths between them.</div>
+  <div class="row">
+    <button id="save">Save</button>
+    <button id="undo" class="alt">Undo</button>
+    <button id="clear" class="alt">Clear</button>
+    <button id="track" class="alt">Record run</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script>
+const KEY = "morningRoute";
+const map = L.map("map").setView([-26.2041, 28.0473], 14);
+L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+  subdomains: "abcd", maxZoom: 19,
+  attribution: "&copy; OpenStreetMap contributors &copy; CARTO"
+}).addTo(map);
+
+let points = [];            // [lat, lng]
+let markers = [], routeLine = null;
+let watchId = null, trail = null, trailPath = [];
+
+const info = t => document.getElementById("info").textContent = t;
+
+try { points = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { points = []; }
+if (points.length) draw(); else locate();
+
+map.on("click", e => { points.push([e.latlng.lat, e.latlng.lng]); draw(); });
+
+function locate() {
+  navigator.geolocation && navigator.geolocation.getCurrentPosition(
+    p => map.setView([p.coords.latitude, p.coords.longitude], 15), () => {});
+}
+
+async function draw() {
+  markers.forEach(m => m.remove()); markers = [];
+  if (routeLine) { routeLine.remove(); routeLine = null; }
+  points.forEach(p => markers.push(L.marker(p).addTo(map)));
+  if (points.length < 2) { info(points.length + " point(s). Add at least 2."); return; }
+
+  // Free public OSRM server with a walking/foot profile (no key needed)
+  const coords = points.map(p => p[1] + "," + p[0]).join(";");
+  const url = "https://routing.openstreetmap.de/routed-foot/route/v1/driving/" + coords + "?overview=full&geometries=geojson";
+  try {
+    const r = await fetch(url);
+    const d = await r.json();
+    if (d.code !== "Ok") throw new Error(d.code);
+    routeLine = L.geoJSON(d.routes[0].geometry, { style: { color: "#2d7ff9", weight: 5 } }).addTo(map);
+    info("Distance: " + (d.routes[0].distance / 1000).toFixed(2) + " km");
+  } catch (e) {
+    // Fallback: straight lines if the routing server is unreachable
+    routeLine = L.polyline(points, { color: "#2d7ff9", weight: 5, dashArray: "6 8" }).addTo(map);
+    info("Routing failed (" + e.message + "), showing straight lines.");
+  }
+}
+
+document.getElementById("save").onclick = () => {
+  try { localStorage.setItem(KEY, JSON.stringify(points)); info("Saved. It loads every time you open the app."); }
+  catch (e) { info("Could not save."); }
+};
+document.getElementById("undo").onclick = () => { points.pop(); draw(); };
+document.getElementById("clear").onclick = () => { points = []; draw(); info("Cleared."); };
+
+// Optional: record the path you actually run (keep the screen on)
+document.getElementById("track").onclick = () => {
+  const btn = document.getElementById("track");
+  if (watchId !== null) {
+    navigator.geolocation.clearWatch(watchId); watchId = null; btn.textContent = "Record run"; return;
+  }
+  trailPath = [];
+  if (trail) trail.remove();
+  trail = L.polyline([], { color: "#e53935", weight: 5 }).addTo(map);
+  btn.textContent = "Stop";
+  watchId = navigator.geolocation.watchPosition(p => {
+    const ll = [p.coords.latitude, p.coords.longitude];
+    trailPath.push(ll); trail.setLatLngs(trailPath); map.panTo(ll);
+  }, () => info("GPS error"), { enableHighAccuracy: true });
+};
+</script>
+</body>
+</html>
