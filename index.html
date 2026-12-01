@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Morning Route</title>
-<meta name="theme-color" content="#111111">
+<meta name="theme-color" content="#0e1014">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -14,361 +14,751 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <style>
-  :root { --bg:#111; --card:#1c1c1e; --mut:#8e8e93; --blue:#2d7ff9; --red:#e53935; --green:#34c759; }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: #fff; }
-  body { display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); }
-  #main { flex: 1; position: relative; min-height: 0; }
-  #map { position: absolute; inset: 0; }
-  .panel { background: var(--bg); padding: 10px 12px; display: none; flex-direction: column; gap: 8px; }
-  .panel.on { display: flex; }
-  #info { font-size: 14px; min-height: 18px; color: #ddd; }
-  .row { display: flex; gap: 6px; }
+  :root {
+    --bg: #0e1014; --card: #191c23; --card2: #232733; --line: #2a2f3a;
+    --text: #f3f5f9; --muted: #8d95a5;
+    --accent: #3b82f6; --green: #22c55e; --red: #ef4444;
+    --nav: calc(58px + env(safe-area-inset-bottom));
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overscroll-behavior: none; }
   button { font: inherit; }
-  .btn { flex: 1; padding: 11px 4px; border: 0; border-radius: 10px; font-size: 14px; background: var(--blue); color: #fff; }
-  .btn.alt { background: #3a3a3c; }
-  .btn.big { font-size: 17px; padding: 14px; font-weight: 600; }
-  .btn.stop { background: var(--red); }
-  .hud { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .hud div, .card { background: var(--card); border-radius: 10px; padding: 8px 6px; text-align: center; }
-  .hud b, .card b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
-  .hud span, .card span { font-size: 11px; color: var(--mut); text-transform: uppercase; letter-spacing: .04em; }
-  #tabs { display: flex; background: #1a1a1a; border-top: 1px solid #2c2c2e; padding-bottom: env(safe-area-inset-bottom); }
-  #tabs button { flex: 1; background: none; border: 0; color: var(--mut); padding: 12px 0 10px; font-size: 13px; }
-  #tabs button.on { color: #fff; box-shadow: inset 0 2px 0 var(--blue); }
-  #stats { position: absolute; inset: 0; background: var(--bg); overflow-y: auto; padding: 14px 12px 24px; display: none; z-index: 1000; }
-  #stats.on { display: block; }
-  .wk { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-  .wk h2 { margin: 0; font-size: 17px; }
-  .wk button { background: #3a3a3c; border: 0; color: #fff; border-radius: 8px; width: 40px; height: 34px; font-size: 18px; }
-  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
-  .chart { display: flex; align-items: flex-end; gap: 8px; height: 110px; background: var(--card); border-radius: 10px; padding: 10px 10px 6px; margin-bottom: 14px; }
-  .chart div { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; font-size: 10px; color: var(--mut); }
-  .chart i { display: block; width: 100%; background: var(--blue); border-radius: 4px 4px 0 0; min-height: 2px; }
-  h3 { margin: 14px 0 8px; font-size: 14px; color: var(--mut); text-transform: uppercase; letter-spacing: .04em; }
-  .run { background: var(--card); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; display: flex; gap: 10px; align-items: center; }
-  .run .t { flex: 1; font-size: 13px; color: #ddd; line-height: 1.5; }
-  .run .t b { font-size: 16px; color: #fff; }
-  .run button { background: #3a3a3c; border: 0; color: #fff; border-radius: 8px; padding: 8px 10px; font-size: 13px; }
-  .set { display: flex; align-items: center; gap: 10px; font-size: 14px; }
-  .set input { width: 80px; padding: 8px; border-radius: 8px; border: 0; background: #3a3a3c; color: #fff; font-size: 16px; }
-  .note { font-size: 12px; color: var(--mut); margin-top: 6px; }
+  .muted { color: var(--muted); }
+
+  /* layout */
+  #main { position: fixed; inset: 0; display: flex; flex-direction: column; }
+  #mapwrap { flex: 1; min-height: 0; position: relative; z-index: 0; }
+  #map { position: absolute; inset: 0; }
+  .panel { display: none; background: var(--bg); padding: 12px 14px; border-top: 1px solid var(--line); }
+  .panel.on { display: block; }
+  nav { display: flex; height: var(--nav); background: #0a0c10; border-top: 1px solid var(--line);
+        padding-bottom: env(safe-area-inset-bottom); }
+  nav button { flex: 1; background: none; border: 0; color: var(--muted); font-size: 11px; position: relative;
+               display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
+  nav button.on { color: var(--accent); }
+  nav svg { width: 24px; height: 24px; }
+  nav button.rec::after { content: ""; position: absolute; top: 8px; left: calc(50% + 8px); width: 9px; height: 9px;
+                          border-radius: 50%; background: var(--red); animation: pulse 1.2s infinite; }
+  @keyframes pulse { 50% { opacity: .25; } }
+
+  .page { position: fixed; left: 0; right: 0; top: 0; bottom: var(--nav); background: var(--bg); z-index: 10;
+          overflow-y: auto; display: none; -webkit-overflow-scrolling: touch;
+          padding: calc(18px + env(safe-area-inset-top)) 16px 28px; }
+  .page.on { display: block; }
+  h1 { margin: 0 0 14px; font-size: 28px; }
+  h2 { margin: 22px 0 10px; font-size: 14px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+
+  /* controls */
+  .btns { display: flex; gap: 10px; margin-top: 12px; }
+  .btn { flex: 1; border: 0; border-radius: 12px; padding: 14px 8px; font-size: 16px; font-weight: 600; color: #fff; background: var(--accent); }
+  .btn.go { background: var(--green); } .btn.stop { background: var(--red); }
+  .btn.ghost { background: var(--card2); font-weight: 500; }
+  .btn.small { padding: 11px 6px; font-size: 14px; }
+  .btn.danger { background: transparent; color: var(--red); border: 1px solid var(--red); }
+  .msg { font-size: 14px; min-height: 20px; color: var(--muted); }
+  .banner { background: #3a2a10; border: 1px solid #7a5518; border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; font-size: 14px; }
+  .banner .btns { margin-top: 8px; }
+
+  /* stat tiles */
+  .grid { display: grid; gap: 10px; }
+  .g2 { grid-template-columns: 1fr 1fr; } .g3 { grid-template-columns: 1fr 1fr 1fr; }
+  .tile { background: var(--card); border-radius: 14px; padding: 12px 14px; }
+  .tile .v { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15; }
+  .tile .l { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .tile.big .v { font-size: 34px; }
+  .tile .v small { font-size: 13px; font-weight: 500; color: var(--muted); margin-left: 3px; }
+  .runstate { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+
+  /* cards, list, chart, splits */
+  .card { background: var(--card); border-radius: 14px; padding: 12px 14px; }
+  .runitem { width: 100%; display: flex; justify-content: space-between; align-items: center; text-align: left;
+             background: var(--card); color: var(--text); border: 0; border-radius: 14px; padding: 12px 14px; margin-bottom: 8px; }
+  .runitem .t { font-weight: 600; } .runitem .s { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .runitem .d { font-size: 20px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+  .runitem .d small { display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
+  .split { display: flex; align-items: center; gap: 10px; margin: 7px 0; font-variant-numeric: tabular-nums; font-size: 14px; }
+  .split .sk { width: 58px; color: var(--muted); }
+  .split .sbar { flex: 1; height: 14px; background: var(--card2); border-radius: 7px; overflow: hidden; }
+  .split .sbar i { display: block; height: 100%; background: #35527f; border-radius: 7px; }
+  .split.best .sbar i { background: var(--green); }
+  .split .sp { width: 52px; text-align: right; font-weight: 600; }
+  #dmap { height: 230px; border-radius: 14px; overflow: hidden; margin-bottom: 12px; z-index: 0; }
+  .back { background: none; border: 0; color: var(--accent); font-size: 16px; padding: 0; margin-bottom: 8px; }
+  .chips { display: flex; gap: 8px; margin-top: 10px; }
+  .chip { border: 1px solid var(--line); background: var(--card); color: var(--muted); border-radius: 999px; padding: 6px 12px; font-size: 13px; }
+  .chip.on { color: var(--text); border-color: var(--accent); background: #16294a; }
+  .say { font-size: 14px; font-style: italic; margin-top: 8px; }
+  .g3 .tile .v { font-size: 22px; }
+  .ring { display: flex; align-items: center; gap: 16px; }
+  .ring svg { flex: none; }
+  .ring .a { font-size: 20px; font-weight: 700; } .ring .b { color: var(--muted); font-size: 14px; margin-top: 2px; }
+  .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .badge { background: #3a2f0f; color: #fbbf24; border: 1px solid #7a6118; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 600; }
+  .setrow { display: flex; justify-content: space-between; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+  .setrow input[type=number] { width: 84px; background: var(--card2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px; font-size: 16px; text-align: right; }
+  .switch { -webkit-appearance: none; appearance: none; width: 46px; height: 28px; border-radius: 14px; background: var(--card2); position: relative; outline: 0; border: 0; margin: 0; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: left .15s; }
+  .switch:checked { background: var(--green); } .switch:checked::after { left: 21px; }
+  .leaflet-container { background: #1a1d24; }
 </style>
 </head>
 <body>
+
 <div id="main">
-  <div id="map"></div>
-  <div id="stats"></div>
-</div>
+  <div id="mapwrap"><div id="map"></div></div>
 
-<div id="p-route" class="panel on">
-  <div id="info">Tap the map to add points. The route follows footpaths between them.</div>
-  <div class="row">
-    <button class="btn" id="save">Save</button>
-    <button class="btn alt" id="undo">Undo</button>
-    <button class="btn alt" id="clear">Clear</button>
-    <button class="btn alt" id="me">Me</button>
+  <!-- PLAN -->
+  <div id="panel-plan" class="panel on">
+    <div class="msg" id="p-info">Tap the map to add points. The route follows footpaths between them.</div>
+    <div class="btns">
+      <button class="btn small" id="save">Save</button>
+      <button class="btn small ghost" id="undo">Undo</button>
+      <button class="btn small ghost" id="clear">Clear</button>
+      <button class="btn small ghost" id="me">Me</button>
+    </div>
   </div>
-</div>
 
-<div id="p-run" class="panel">
-  <div class="hud">
-    <div><b id="h-time">0:00</b><span>Time</span></div>
-    <div><b id="h-dist">0.00</b><span>km</span></div>
-    <div><b id="h-pace">--:--</b><span>min/km</span></div>
-    <div><b id="h-speed">0.0</b><span>km/h now</span></div>
-    <div><b id="h-max">0.0</b><span>km/h top</span></div>
-    <div><b id="h-steps">0</b><span>steps (est.)</span></div>
+  <!-- RUN -->
+  <div id="panel-run" class="panel">
+    <div class="banner" id="draft" hidden>
+      <span id="draft-txt"></span>
+      <div class="btns"><button class="btn small go" id="draft-save">Save it</button><button class="btn small ghost" id="draft-drop">Discard</button></div>
+    </div>
+    <div class="runstate"><span id="r-state">Ready</span><span id="r-gps">GPS: not started</span></div>
+    <div class="grid g2">
+      <div class="tile big"><div class="v" id="r-time">0:00</div><div class="l">Time</div></div>
+      <div class="tile big"><div class="v" id="r-dist">0.00</div><div class="l">Distance (km)</div></div>
+    </div>
+    <div class="grid g2" style="margin-top:10px">
+      <div class="tile"><div class="v" id="r-avg">--:--</div><div class="l">Average pace (/km)</div></div>
+      <div class="tile"><div class="v" id="r-now">--:--</div><div class="l">Current pace (/km)</div></div>
+    </div>
+    <div class="btns">
+      <button class="btn go" id="b-start">Start run</button>
+      <button class="btn ghost" id="b-pause" hidden>Pause</button>
+      <button class="btn go" id="b-resume" hidden>Resume</button>
+      <button class="btn stop" id="b-finish" hidden>Finish</button>
+    </div>
+    <div class="chips">
+      <button class="chip on" id="c-voice">Voice on</button>
+      <button class="chip on" id="c-quotes">Quotes on</button>
+    </div>
+    <div class="say" id="r-say"></div>
+    <div class="say" id="r-quote" style="color:#fbbf24"></div>
+    <div class="msg" id="r-msg" style="margin-top:8px">Keep the app open and the screen on while you run.</div>
   </div>
-  <button class="btn big" id="track">Start run</button>
+
+  <nav>
+    <button data-tab="plan" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Plan</button>
+    <button data-tab="run"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>Run</button>
+    <button data-tab="history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>History</button>
+  </nav>
 </div>
 
-<nav id="tabs">
-  <button data-t="route" class="on">Route</button>
-  <button data-t="run">Run</button>
-  <button data-t="stats">Stats</button>
-</nav>
+<!-- HISTORY -->
+<div id="page-history" class="page">
+  <h1>History</h1>
+  <div class="card ring" id="h-goal"></div>
+  <div class="grid g3" id="h-streaks" style="margin-top:10px"></div>
+  <h2>Totals</h2>
+  <div class="grid g2" id="h-tiles"></div>
+  <h2>Personal records</h2>
+  <div id="h-prs"></div>
+  <h2>Distance per week (km)</h2>
+  <div class="card" id="h-chart"></div>
+  <h2>Your runs</h2>
+  <div id="h-list"></div>
+  <h2>Settings</h2>
+  <div class="card">
+    <div class="setrow"><span>Spoken updates</span><input type="checkbox" class="switch" id="s-voice"></div>
+    <div class="setrow"><span>Motivational quotes</span><input type="checkbox" class="switch" id="s-quotes"></div>
+    <div class="setrow" style="border-bottom:0"><span>Weekly goal (km)</span><input type="number" id="s-goal" min="0" max="500" step="0.5" inputmode="decimal"></div>
+  </div>
+  <div class="btns"><button class="btn small ghost" id="s-test">Test the voice</button></div>
+  <h2>Backup</h2>
+  <div class="btns" style="margin-top:0">
+    <button class="btn small ghost" id="exp-all">Export all runs</button>
+    <button class="btn small ghost" id="imp-all">Import runs</button>
+  </div>
+  <input type="file" id="imp-file" accept=".json,application/json" hidden>
+  <div class="msg" id="h-msg" style="margin-top:8px">Runs are stored on this phone only. Export a backup now and then.</div>
+</div>
+
+<!-- RUN DETAIL -->
+<div id="page-detail" class="page">
+  <button class="back" id="d-back">&#8249; History</button>
+  <h1 id="d-title" style="margin-bottom:2px">Run</h1>
+  <div class="muted" id="d-date" style="margin-bottom:10px"></div>
+  <div class="badges" id="d-badges"></div>
+  <div id="dmap"></div>
+  <div class="grid g2" id="d-tiles"></div>
+  <h2>Splits per km</h2>
+  <div class="card" id="d-splits"></div>
+  <div class="btns" style="margin-top:16px">
+    <button class="btn small ghost" id="d-gpx">Export GPX</button>
+    <button class="btn small danger" id="d-del">Delete run</button>
+  </div>
+  <div class="msg" id="d-msg" style="margin-top:8px"></div>
+</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
 <script>
-const KEY = "morningRoute";
-const LINE_KEY = "morningRouteLine";
-const RUNS_KEY = "morningRuns";
-const SET_KEY = "morningSettings";
-
+"use strict";
 const $ = id => document.getElementById(id);
-const store = {
-  get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
-};
+const K = { pts: "morningRoute", line: "morningRouteLine", runs: "morningRuns", draft: "morningRunDraft", settings: "morningSettings" };
 
-const map = L.map("map").setView([-26.2041, 28.0473], 14);
-const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-  maxZoom: 19, attribution: "&copy; OpenStreetMap contributors"
-}).addTo(map);
-const esri = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
-  maxZoom: 19, attribution: "Tiles &copy; Esri"
-});
-let usingBackup = false;
-osm.on("tileerror", () => {
-  if (usingBackup || !navigator.onLine) return;
-  usingBackup = true; map.removeLayer(osm); esri.addTo(map);
-});
+// ---------- storage ----------
+function load(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
+function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+function drop(k) { try { localStorage.removeItem(k); } catch (e) {} }
 
-let points = [], line = null, markers = [], routeLayer = null, meMarker = null;
-let runs = store.get(RUNS_KEY, []);
-let settings = Object.assign({ stride: 1.0 }, store.get(SET_KEY, {}));
-let weekOffset = 0, viewLayer = null;
-
-const info = t => $("info").textContent = t;
-const km = m => (m / 1000).toFixed(2) + " km";
-const fmtTime = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
-  return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0"); };
-const fmtPace = (dist, sec) => { if (dist < 50 || !sec) return "--:--"; const p = sec / (dist / 1000); return Math.floor(p / 60) + ":" + String(Math.round(p % 60)).padStart(2, "0").replace(/^60$/, "59"); };
-const kmh = ms => (ms * 3.6).toFixed(1);
-const steps = d => Math.round(d / settings.stride);
-
-function hav(a, b) {
-  const R = 6371000, r = Math.PI / 180;
+// ---------- formatting & maths ----------
+const pad = n => String(n).padStart(2, "0");
+function fmtTime(s) { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+  return h ? h + ":" + pad(m) + ":" + pad(x) : m + ":" + pad(x); }
+function fmtPace(spk) { if (spk == null || !isFinite(spk) || spk <= 0 || spk > 3600) return "--:--";
+  let m = Math.floor(spk / 60), s = Math.round(spk % 60); if (s === 60) { m++; s = 0; } return m + ":" + pad(s); }
+const fmtKm = m => (m / 1000).toFixed(2);
+function hav(a, b) { const R = 6371000, r = Math.PI / 180;
   const dLat = (b[0] - a[0]) * r, dLng = (b[1] - a[1]) * r;
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLng / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(h));
+  const x = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(x)); }
+const r5 = n => Math.round(n * 1e5) / 1e5;
+function runName(r) { const h = new Date(r.start).getHours(); return h < 12 ? "Morning run" : h < 17 ? "Afternoon run" : "Evening run"; }
+function fmtDate(ts) { const d = new Date(ts);
+  return d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }) + " · " + pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+function mondayOf(d) { const m = new Date(d); m.setHours(0, 0, 0, 0); m.setDate(m.getDate() - (m.getDay() + 6) % 7); return m; }
+
+// Per-km splits. path = array of segments, each point = [lat, lng, elapsedSeconds]
+function computeSplits(path) {
+  const splits = []; let cum = 0, next = 1000, lastT = 0, lastSplitT = null;
+  for (const seg of path) {
+    for (let i = 0; i < seg.length; i++) {
+      const q = seg[i];
+      if (lastSplitT === null) lastSplitT = q[2];
+      if (i > 0) {
+        const p = seg[i - 1], d = hav(p, q);
+        while (d > 0 && cum + d >= next) {
+          const t = p[2] + (next - cum) / d * (q[2] - p[2]);
+          splits.push({ dist: 1000, sec: t - lastSplitT, pace: t - lastSplitT, partial: false });
+          lastSplitT = t; next += 1000;
+        }
+        cum += d;
+      }
+      lastT = q[2];
+    }
+  }
+  const rest = cum - (next - 1000);
+  if (rest >= 100 && lastSplitT !== null) {
+    const sec = lastT - lastSplitT;
+    splits.push({ dist: rest, sec, pace: sec / (rest / 1000), partial: true });
+  }
+  return splits;
 }
 
-// ---------- tabs ----------
-document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => tab(b.dataset.t));
-function tab(t) {
-  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.t === t));
-  $("p-route").classList.toggle("on", t === "route");
-  $("p-run").classList.toggle("on", t === "run");
-  $("stats").classList.toggle("on", t === "stats");
-  if (t === "stats") renderStats();
-  setTimeout(() => map.invalidateSize(), 50);
+// ---------- settings ----------
+const S = Object.assign({ voice: true, quotes: true, goal: 10 }, load(K.settings, {}));
+function setS(k, v) { S[k] = v; save(K.settings, S); applySettings(); }
+function applySettings() {
+  $("s-voice").checked = !!S.voice; $("s-quotes").checked = !!S.quotes; $("s-goal").value = S.goal;
+  $("c-voice").textContent = "Voice " + (S.voice ? "on" : "off"); $("c-voice").classList.toggle("on", !!S.voice);
+  $("c-quotes").textContent = "Quotes " + (S.quotes ? "on" : "off"); $("c-quotes").classList.toggle("on", !!S.quotes);
 }
 
-// ---------- saved route ----------
-points = store.get(KEY, []);
-line = store.get(LINE_KEY, null);
-if (points.length) {
-  show();
-  if (line && line.geometry) info("Saved route: " + km(line.distance)); else route();
-  fitRoute();
-} else locate();
-
-map.on("click", e => {
-  if ($("p-route").classList.contains("on")) { points.push([e.latlng.lat, e.latlng.lng]); line = null; route(); }
-});
-
-function locate() {
-  if (!navigator.geolocation) return;
-  navigator.geolocation.getCurrentPosition(p => { map.setView([p.coords.latitude, p.coords.longitude], 15); showMe(p); }, () => {});
+// ---------- voice & quotes ----------
+const synth = window.speechSynthesis;
+function say(text, force) { if ((!S.voice && !force) || !synth || !text) return; try { synth.speak(new SpeechSynthesisUtterance(text)); } catch (e) {} }
+function stopSpeech() { try { if (synth) synth.cancel(); } catch (e) {} }
+const QUOTES = [
+  "Every step is a vote for the runner you want to become.", "You don't have to be fast today. You just have to keep moving.",
+  "The hardest part was getting out the door, and you already did that.", "Tired legs are temporary. Pride lasts all day.",
+  "One more kilometre than you thought you had in you.", "Run the kilometre you're in.",
+  "Strong is built one ordinary morning at a time.", "Breathe in calm, breathe out doubt.",
+  "Your future self is cheering you on right now.", "Slow is still moving forward.",
+  "Relax your shoulders, lift your chest, and keep going.", "Small steps, repeated, move mountains.",
+  "While others are asleep, you are getting stronger.", "This is the part where it counts. Stay with it.",
+  "Consistency beats intensity. Keep showing up.", "Your body can do more than your mind believes.",
+  "Light feet, steady breath, calm mind.", "The finish line is just a kilometre you haven't run yet.",
+  "You are lapping everyone who stayed on the couch.", "Make this kilometre better than the last.",
+  "Discipline is choosing the run you'll be glad you did.", "Let the rhythm carry you.",
+  "Feel that? That's progress.", "Good morning, legs. Thank you for showing up.",
+  "Look up, look ahead, keep your pace.", "No run is wasted. Every one makes the next easier.",
+  "You've already run further than your excuses.", "Stay patient. Strength arrives one kilometre at a time.",
+  "Run with gratitude for a body that can move.", "Keep your effort steady and your head clear.",
+  "Today's effort is tomorrow's easy pace.", "Be proud of every kilometre, however it feels.",
+  "The version of you at the finish is glad you didn't stop.", "Smooth is fast. Relax and flow.",
+  "Quiet streets, steady heart, strong finish.", "You showed up. That's the win. Everything else is a bonus.",
+  "Push gently, never panic. You've got this.", "Each breath resets you. Start again from here.",
+  "Courage is lacing up when you don't feel like it.", "Keep going. The best part is just ahead."
+];
+let bag = [];
+function nextQuote() { if (!bag.length) bag = QUOTES.map((_, i) => i).sort(() => Math.random() - 0.5); return QUOTES[bag.pop()]; }
+function speakQuote(force) { const q = nextQuote(); $("r-quote").textContent = "“" + q + "”"; say(q, force); }
+function spokenDur(s) {
+  s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60, out = [];
+  if (h) out.push(h + (h === 1 ? " hour" : " hours"));
+  if (m) out.push(m + (m === 1 ? " minute" : " minutes"));
+  if (x && !h) out.push(x + (x === 1 ? " second" : " seconds"));
+  return out.join(" ") || "0 seconds";
 }
+const spokenMinutes = s => spokenDur(Math.round(s / 60) * 60);
+
+// ---------- records, usual pace, streaks ----------
+function usualPace(runs) {   // distance-weighted pace of the last 10 runs of 1 km or more
+  const rs = runs.filter(r => r.dist >= 1000).sort((a, b) => b.start - a.start).slice(0, 10);
+  const d = rs.reduce((s, r) => s + r.dist, 0), t = rs.reduce((s, r) => s + r.dur, 0);
+  return d >= 1000 ? t / (d / 1000) : null;
+}
+function runSeries(r) {
+  const d = [], t = []; let cum = 0;
+  for (const seg of r.path) for (let i = 0; i < seg.length; i++) { if (i > 0) cum += hav(seg[i - 1], seg[i]); d.push(cum); t.push(seg[i][2]); }
+  return { d, t };
+}
+function bestWindow(s, D) {   // fastest time to cover D metres anywhere inside the run
+  const d = s.d, t = s.t, n = d.length; if (!n || d[n - 1] < D) return null;
+  const T = x => { let lo = 0, hi = n - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (d[m] < x) lo = m + 1; else hi = m; }
+    if (lo === 0) return t[0]; const f = (x - d[lo - 1]) / ((d[lo] - d[lo - 1]) || 1); return t[lo - 1] + f * (t[lo] - t[lo - 1]); };
+  let best = Infinity;
+  for (let i = 0; i < n; i++) { const e = d[i] + D; if (e > d[n - 1]) break; const v = T(e) - t[i]; if (v < best) best = v; }
+  for (let i = 0; i < n; i++) { const st = d[i] - D; if (st < 0) continue; const v = t[i] - T(st); if (v < best) best = v; }
+  return best > 0 && isFinite(best) ? best : null;
+}
+function computePRs(runs) {
+  const out = { k1: null, k5: null, k10: null, longest: null };
+  const upd = (k, v, r, better) => { if (!out[k] || better(v, out[k].v)) out[k] = { v, id: r.id, start: r.start }; };
+  runs.slice().sort((a, b) => a.start - b.start).forEach(r => {
+    upd("longest", r.dist, r, (a, b) => a > b);
+    if (r.dist < 1000) return;
+    const s = runSeries(r);
+    [["k1", 1000], ["k5", 5000], ["k10", 10000]].forEach(([k, D]) => { if (r.dist >= D) { const v = bestWindow(s, D); if (v) upd(k, v, r, (a, b) => a < b); } });
+  });
+  return out;
+}
+const dayKey = ts => { const d = new Date(ts); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); };
+function streaks(runs, goal) {
+  const days = new Set(runs.map(r => dayKey(r.start)));
+  const d = new Date(); d.setHours(12, 0, 0, 0);
+  let cur = 0; if (!days.has(dayKey(d))) d.setDate(d.getDate() - 1);   // today may still be to come
+  while (days.has(dayKey(d))) { cur++; d.setDate(d.getDate() - 1); }
+  let best = 0, run = 0, prev = null;
+  [...days].sort().forEach(k => { const [y, m, dd] = k.split("-").map(Number), dt = new Date(y, m - 1, dd, 12);
+    run = prev && Math.round((dt - prev) / 864e5) === 1 ? run + 1 : 1; best = Math.max(best, run); prev = dt; });
+  const wk = {}; runs.forEach(r => { const k = dayKey(mondayOf(new Date(r.start))); wk[k] = (wk[k] || 0) + r.dist / 1000; });
+  let weeks = 0; const w = mondayOf(new Date()); w.setHours(12, 0, 0, 0);
+  const met = x => goal > 0 && (wk[dayKey(x)] || 0) >= goal;
+  if (!met(w)) w.setDate(w.getDate() - 7);
+  while (met(w)) { weeks++; w.setDate(w.getDate() - 7); }
+  return { cur, best, weeks };
+}
+
+// ---------- maps ----------
+function addTiles(m) {
+  const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap contributors" }).addTo(m);
+  const esri = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Tiles &copy; Esri" });
+  let backup = false;
+  osm.on("tileerror", () => { if (backup || !navigator.onLine) return; backup = true; m.removeLayer(osm); esri.addTo(m); });
+}
+const map = L.map("map").setView([-26.2041, 28.0473], 14);
+addTiles(map);
+let meMarker = null;
 function showMe(p) {
   const ll = [p.coords.latitude, p.coords.longitude];
   if (meMarker) meMarker.setLatLng(ll);
-  else meMarker = L.circleMarker(ll, { radius: 8, color: "#fff", weight: 3, fillColor: "#e53935", fillOpacity: 1 }).addTo(map);
+  else meMarker = L.circleMarker(ll, { radius: 8, color: "#fff", weight: 3, fillColor: "#3b82f6", fillOpacity: 1 }).addTo(map);
 }
-$("me").onclick = () => {
-  if (!navigator.geolocation) { info("This browser has no location support."); return; }
-  info("Finding you...");
-  navigator.geolocation.getCurrentPosition(p => {
-    map.setView([p.coords.latitude, p.coords.longitude], 16); showMe(p); info("You are here.");
-  }, err => info(geoMessage(err)), { enableHighAccuracy: true, timeout: 20000 });
-};
 function geoMessage(err) {
-  const why = err.code === 1 ? "Location is blocked. Allow it for this site in Settings."
-            : err.code === 2 ? "Position unavailable. Turn on Location Services and go outside."
-            : err.code === 3 ? "GPS timed out. Try again with a clearer view of the sky." : err.message;
+  const why = err.code === 1 ? "Location is blocked. Allow it for this site in your browser settings."
+    : err.code === 2 ? "Position unavailable. Turn on Location in your phone settings and go outside or near a window."
+    : err.code === 3 ? "GPS timed out. Try again with a clearer view of the sky." : err.message;
   return "GPS error (" + err.code + "): " + why;
 }
 
+// ---------- tabs ----------
+let tab = "plan";
+function go(t) {
+  tab = t;
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
+  $("panel-plan").classList.toggle("on", t === "plan");
+  $("panel-run").classList.toggle("on", t === "run");
+  $("page-history").classList.toggle("on", t === "history");
+  $("page-detail").classList.remove("on");
+  if (t === "history") renderHistory();
+  if (t === "run") checkDraft();
+  setTimeout(() => map.invalidateSize(), 60);
+}
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => go(b.dataset.tab));
+
+// ---------- PLAN ----------
+let points = load(K.pts, []), line = load(K.line, null);
+let markers = [], routeLayer = null;
+const planInfo = t => $("p-info").textContent = t;
+const km = m => (m / 1000).toFixed(2) + " km";
+
+function show() {
+  markers.forEach(m => m.remove()); markers = [];
+  if (routeLayer) { routeLayer.remove(); routeLayer = null; }
+  points.forEach(p => markers.push(L.marker(p).addTo(map)));
+  if (line && line.geometry) routeLayer = L.geoJSON(line.geometry, { style: { color: "#3b82f6", weight: 5, opacity: .9 } }).addTo(map);
+  else if (points.length > 1) routeLayer = L.polyline(points, { color: "#3b82f6", weight: 5, dashArray: "6 8" }).addTo(map);
+}
 function fitRoute() {
   try {
     if (routeLayer && routeLayer.getBounds && routeLayer.getBounds().isValid()) map.fitBounds(routeLayer.getBounds(), { padding: [30, 30] });
     else if (points.length) map.fitBounds(L.latLngBounds(points), { padding: [30, 30] });
   } catch (e) {}
 }
-function show() {
-  markers.forEach(m => m.remove()); markers = [];
-  if (routeLayer) { routeLayer.remove(); routeLayer = null; }
-  points.forEach(p => markers.push(L.marker(p).addTo(map)));
-  if (line && line.geometry) routeLayer = L.geoJSON(line.geometry, { style: { color: "#2d7ff9", weight: 5 } }).addTo(map);
-  else if (points.length > 1) routeLayer = L.polyline(points, { color: "#2d7ff9", weight: 5, dashArray: "6 8" }).addTo(map);
-}
 async function route() {
   show();
-  if (points.length < 2) { info(points.length + " point(s). Add at least 2."); return; }
+  if (points.length < 2) { planInfo(points.length + " point(s). Add at least 2."); return; }
   const coords = points.map(p => p[1] + "," + p[0]).join(";");
   const url = "https://routing.openstreetmap.de/routed-foot/route/v1/driving/" + coords + "?overview=full&geometries=geojson";
   try {
     const r = await fetch(url); const d = await r.json();
     if (d.code !== "Ok") throw new Error(d.code);
     line = { geometry: d.routes[0].geometry, distance: d.routes[0].distance };
-    show(); info("Distance: " + km(line.distance));
+    show(); planInfo("Planned distance: " + km(line.distance));
   } catch (e) {
     line = null; show();
-    info(navigator.onLine ? "Routing failed (" + e.message + "), showing straight lines."
-                          : "No signal, showing straight lines. Paths will snap to roads when you are online.");
+    planInfo(navigator.onLine ? "Routing failed (" + e.message + "), showing straight lines."
+                              : "No signal, showing straight lines. Paths snap to roads when you are online.");
   }
 }
+map.on("click", e => { if (tab !== "plan") return; points.push([e.latlng.lat, e.latlng.lng]); line = null; route(); });
 $("save").onclick = () => {
-  const ok = store.set(KEY, points);
-  if (line) store.set(LINE_KEY, line); else localStorage.removeItem(LINE_KEY);
-  info(ok ? "Saved. It loads every time you open the app" + (line ? ", even with no signal." : ".") : "Could not save.");
+  const ok = save(K.pts, points) && (line ? save(K.line, line) : (drop(K.line), true));
+  planInfo(ok ? "Saved. It loads every time you open the app" + (line ? ", even with no signal." : ".") : "Could not save.");
 };
 $("undo").onclick = () => { points.pop(); line = null; route(); };
-$("clear").onclick = () => {
-  points = []; line = null; show();
-  try { localStorage.removeItem(KEY); localStorage.removeItem(LINE_KEY); } catch (e) {}
-  info("Cleared.");
+$("clear").onclick = () => { points = []; line = null; show(); drop(K.pts); drop(K.line); planInfo("Cleared."); };
+$("me").onclick = () => {
+  if (!navigator.geolocation) { planInfo("This browser has no location support."); return; }
+  planInfo("Finding you...");
+  navigator.geolocation.getCurrentPosition(p => { map.setView([p.coords.latitude, p.coords.longitude], 16); showMe(p); planInfo("You are here."); },
+    err => planInfo(geoMessage(err)), { enableHighAccuracy: true, timeout: 20000 });
 };
 
-// ---------- run recording ----------
-let watchId = null, rec = null, trail = null, tick = null, wake = null;
+if (points.length) { show(); if (line && line.geometry) planInfo("Saved route: " + km(line.distance)); else route(); fitRoute(); }
+else if (navigator.geolocation) navigator.geolocation.getCurrentPosition(p => { map.setView([p.coords.latitude, p.coords.longitude], 15); showMe(p); }, () => {});
 
-// Inside the native app, use the background-location plugin so tracking continues with the screen locked
-const BG = (window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform())
-  ? Capacitor.registerPlugin("BackgroundGeolocation") : null;
+// ---------- RUN RECORDER ----------
+const trail = L.polyline([], { color: "#ef4444", weight: 5 }).addTo(map);
+const fresh = () => ({ state: "idle", segs: [], seg: null, startTs: 0, accMs: 0, resumeAt: 0, last: null, lastTs: 0,
+                       dist: 0, watchId: null, timer: null, lastDraft: 0,
+                       lastT: 0, nextKm: 1, kmMark: 0, usual: null, pr1k: null, weekBase: 0, goalSaid: false, nextQuoteAt: 0 });
+let rec = fresh(), wl = null;
+const runMsg = t => $("r-msg").textContent = t;
 
-async function keepAwake() {
-  try { if ("wakeLock" in navigator) wake = await navigator.wakeLock.request("screen"); } catch (e) {}
+function elapsedSec() { return (rec.accMs + (rec.state === "recording" ? Date.now() - rec.resumeAt : 0)) / 1000; }
+async function wake() { try { if ("wakeLock" in navigator) wl = await navigator.wakeLock.request("screen"); } catch (e) {} }
+function unwake() { try { if (wl) wl.release(); } catch (e) {} wl = null; }
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && rec.state === "recording") wake(); });
+window.addEventListener("beforeunload", e => { if (rec.state !== "idle") { e.preventDefault(); e.returnValue = ""; } });
+
+function recentPace() {
+  const s = rec.seg; if (!s || s.length < 2) return null;
+  const end = s[s.length - 1]; if (elapsedSec() - end[2] > 15) return null;
+  let d = 0, i = s.length - 1;
+  while (i > 0 && end[2] - s[i - 1][2] <= 30) { d += hav(s[i - 1], s[i]); i--; }
+  const dt = end[2] - s[i][2];
+  return d >= 15 && dt > 0 ? dt / (d / 1000) : null;
 }
-document.addEventListener("visibilitychange", () => { if (rec && document.visibilityState === "visible") keepAwake(); });
-
-function hud() {
-  if (!rec) return;
-  const el = (Date.now() - rec.t0) / 1000;
-  $("h-time").textContent = fmtTime(el);
-  $("h-dist").textContent = (rec.dist / 1000).toFixed(2);
-  $("h-pace").textContent = fmtPace(rec.dist, el);
-  $("h-speed").textContent = kmh(rec.now);
-  $("h-max").textContent = kmh(rec.max);
-  $("h-steps").textContent = steps(rec.dist);
+function saveDraft() { save(K.draft, { startTs: rec.startTs, dur: elapsedSec(), dist: rec.dist, segs: rec.segs }); rec.lastDraft = Date.now(); }
+function tick() {
+  const t = elapsedSec();
+  $("r-time").textContent = fmtTime(t);
+  $("r-dist").textContent = fmtKm(rec.dist);
+  $("r-avg").textContent = rec.dist >= 50 ? fmtPace(t / (rec.dist / 1000)) : "--:--";
+  $("r-now").textContent = fmtPace(recentPace());
+  if (rec.state === "recording" && Date.now() - rec.lastDraft > 10000) saveDraft();
+  if (rec.state === "recording" && S.quotes && t >= rec.nextQuoteAt) { speakQuote(); rec.nextQuoteAt = t + 300 + Math.random() * 180; }
 }
-
-function onFix(p) {
+// Called each time you pass a whole kilometre
+function kmDone(k, splitSec, totalT) {
+  let text = "Kilometre " + k + ". You have been running for " + spokenMinutes(totalT) + ". That kilometre took " + spokenDur(splitSec) + ".";
+  if (rec.usual) {
+    const diff = rec.usual - splitSec, pct = diff / rec.usual;
+    if (pct > 0.03) text += " You are running faster than usual, " + spokenDur(diff) + " per kilometre quicker than your normal pace.";
+    else if (pct < -0.03) text += " A little slower than your usual pace, by " + spokenDur(-diff) + " per kilometre. Settle in and keep it smooth.";
+    else text += " That is right on your usual pace.";
+  } else if (k === 1) text += " Once you have a few runs saved, I will tell you how you compare with your usual pace.";
+  if (rec.pr1k && splitSec < rec.pr1k - 0.5) { text += " That is a new personal best for a kilometre!"; rec.pr1k = splitSec; }
+  if (S.goal > 0 && !rec.goalSaid && rec.weekBase + rec.dist / 1000 >= S.goal) { rec.goalSaid = true; text += " You have reached your weekly goal of " + S.goal + " kilometres!"; }
+  $("r-say").textContent = text; say(text);
+  clearTimeout(window.__sayT); window.__sayT = setTimeout(() => { $("r-say").textContent = ""; }, 20000);
+  if (S.quotes && Math.random() < 0.6) speakQuote();
+  rec.nextQuoteAt = totalT + 300 + Math.random() * 180;
+}
+function speakSummary(run, before) {
+  const all = load(K.runs, []), after = computePRs(all), names = { k1: "fastest kilometre", k5: "fastest five kilometres", k10: "fastest ten kilometres", longest: "longest run" };
+  const won = Object.keys(names).filter(k => after[k] && after[k].id === run.id && before[k]).map(k => names[k]);
+  let text = "Run complete. " + (run.dist / 1000).toFixed(2) + " kilometres in " + spokenDur(run.dur) + ". Average pace " + spokenDur(run.dur / (run.dist / 1000)) + " per kilometre.";
+  if (won.length) text += " New personal best: " + won.join(", ") + "!";
+  const st = streaks(all, S.goal); if (st.cur >= 2) text += " That is " + st.cur + " days in a row.";
+  stopSpeech(); say(text); if (S.quotes) say(nextQuote());
+}
+function ui() {
+  const s = rec.state;
+  $("b-start").hidden = s !== "idle"; $("b-pause").hidden = s !== "recording";
+  $("b-resume").hidden = s !== "paused"; $("b-finish").hidden = s === "idle";
+  $("r-state").textContent = s === "idle" ? "Ready" : s === "recording" ? "Recording" : "Paused";
+  document.querySelector('nav [data-tab="run"]').classList.toggle("rec", s === "recording");
+}
+function onPos(p) {
+  if (rec.state !== "recording") return;
+  const c = p.coords;
+  $("r-gps").textContent = "GPS ±" + Math.round(c.accuracy) + " m";
   showMe(p);
-  if (p.coords.accuracy > 25) return;              // ignore poor fixes
-  const ll = [p.coords.latitude, p.coords.longitude], t = p.timestamp;
+  if (c.accuracy > 30) return;                                   // ignore weak fixes
+  const pt = [c.latitude, c.longitude], t = elapsedSec();
   if (rec.last) {
-    const d = hav(rec.last.ll, ll), dt = (t - rec.last.t) / 1000;
-    if (d < 3 || dt <= 0) return;                  // GPS jitter while standing
-    if (d / dt > 12) return;                       // impossible jump (> 43 km/h)
-    rec.dist += d;
-    rec.win.push({ d, dt }); let sd = 0, st = 0;   // smooth speed over ~6 s
-    while (rec.win.length > 1 && rec.win.reduce((a, w) => a + w.dt, 0) > 6) rec.win.shift();
-    rec.win.forEach(w => { sd += w.d; st += w.dt; });
-    rec.now = sd / st;
-    if (st >= 3 && rec.now > rec.max) rec.max = rec.now;
+    const d = hav(rec.last, pt), dt = (p.timestamp - rec.lastTs) / 1000;
+    if (d < 4) return;                                           // ignore GPS jitter
+    if (dt > 0 && d / dt > 12) return;                           // ignore impossible jumps
+    const before = rec.dist; rec.dist += d;
+    while (rec.dist >= rec.nextKm * 1000) {                      // crossed a kilometre: announce it
+      const tc = rec.lastT + (rec.nextKm * 1000 - before) / d * (t - rec.lastT);
+      kmDone(rec.nextKm, tc - rec.kmMark, tc); rec.kmMark = tc; rec.nextKm++;
+    }
   }
-  rec.last = { ll, t };
-  rec.path.push([+ll[0].toFixed(5), +ll[1].toFixed(5)]);
-  trail.setLatLngs(rec.path); map.panTo(ll);
-  hud();
+  if (!rec.segs.length) rec.kmMark = t;
+  if (!rec.seg) { rec.seg = []; rec.segs.push(rec.seg); }
+  rec.seg.push([r5(pt[0]), r5(pt[1]), Math.round(t * 10) / 10]);
+  rec.last = pt; rec.lastTs = p.timestamp; rec.lastT = t;
+  trail.setLatLngs(rec.segs.map(s => s.map(q => [q[0], q[1]])));
+  map.panTo(pt);
+  tick();
 }
+function onErr(err) {
+  if (err.code === 1) { runMsg(geoMessage(err)); pauseRun(); return; }
+  runMsg(err.code === 3 ? "Searching for GPS signal..." : geoMessage(err));
+}
+function beginWatch() { rec.watchId = navigator.geolocation.watchPosition(onPos, onErr, { enableHighAccuracy: true, timeout: 30000, maximumAge: 0 }); }
+function endWatch() { if (rec.watchId !== null) { navigator.geolocation.clearWatch(rec.watchId); rec.watchId = null; } }
 
-$("track").onclick = () => {
-  const btn = $("track");
-  if (rec) { stopRun(); return; }
-  if (!navigator.geolocation) { alert("This browser has no location support."); return; }
-  if (viewLayer) { viewLayer.remove(); viewLayer = null; }
-  rec = { t0: Date.now(), dist: 0, max: 0, now: 0, win: [], path: [], last: null };
-  if (trail) trail.remove();
-  trail = L.polyline([], { color: "#e53935", weight: 5 }).addTo(map);
-  btn.textContent = "Stop and save"; btn.classList.add("stop");
-  keepAwake(); hud(); tick = setInterval(hud, 1000);
-  if (BG) {
-    BG.addWatcher({ backgroundTitle: "Morning Route", backgroundMessage: "Recording your run", requestPermissions: true, stale: false, distanceFilter: 3 },
-      (loc, err) => {
-        if (err) { alert(err.code === "NOT_AUTHORIZED" ? "Please allow location for Morning Route in Settings." : err.message); return; }
-        onFix({ coords: { latitude: loc.latitude, longitude: loc.longitude, accuracy: loc.accuracy }, timestamp: loc.time || Date.now() });
-      }).then(id => { watchId = id; });
-  } else {
-    watchId = navigator.geolocation.watchPosition(onFix, err => {
-      $("h-pace").textContent = "GPS?"; alert(geoMessage(err));
-    }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+function startRun() {
+  if (!navigator.geolocation) { runMsg("This browser has no location support."); return; }
+  if (load(K.draft, null) && !confirm("An unfinished run is waiting. Starting a new run will discard it. Continue?")) return;
+  rec = fresh(); rec.state = "recording"; rec.startTs = Date.now(); rec.resumeAt = Date.now();
+  trail.setLatLngs([]); drop(K.draft); $("draft").hidden = true; $("r-say").textContent = ""; $("r-quote").textContent = "";
+  const past = load(K.runs, []), prs = computePRs(past), mon = mondayOf(new Date()).getTime();
+  rec.usual = usualPace(past); rec.pr1k = prs.k1 ? prs.k1.v : null; rec.nextQuoteAt = 300 + Math.random() * 180;
+  rec.weekBase = past.filter(r => r.start >= mon).reduce((s, r) => s + r.dist, 0) / 1000;
+  stopSpeech();   // speaking right here, inside the tap, lets iPhone allow spoken updates later
+  say("Run started." + (rec.usual ? " Your usual pace is " + spokenDur(rec.usual) + " per kilometre." : " Let's go."));
+  beginWatch(); rec.timer = setInterval(tick, 1000); wake();
+  runMsg("Waiting for GPS... allow location if asked. Keep the app open and the screen on."); ui(); tick();
+}
+function pauseRun() {
+  if (rec.state !== "recording") return;
+  rec.accMs += Date.now() - rec.resumeAt; rec.state = "paused";
+  endWatch(); unwake(); saveDraft(); ui(); tick(); runMsg("Paused."); say("Run paused.");
+}
+function resumeRun() {
+  if (rec.state !== "paused") return;
+  rec.state = "recording"; rec.resumeAt = Date.now(); rec.last = null; rec.seg = null;
+  beginWatch(); wake(); ui(); runMsg("Recording..."); say("Resuming.");
+}
+function saveRun(startTs, dur, dist, segs) {
+  const runs = load(K.runs, []);
+  const run = { id: startTs, start: startTs, dur: Math.round(dur), dist: Math.round(dist), path: segs };
+  runs.push(run);
+  return save(K.runs, runs) ? run : null;
+}
+function resetRec() { clearInterval(rec.timer); endWatch(); unwake(); rec = fresh(); ui();
+  $("r-time").textContent = "0:00"; $("r-dist").textContent = "0.00"; $("r-avg").textContent = "--:--"; $("r-now").textContent = "--:--";
+  $("r-gps").textContent = "GPS: not started"; }
+function finishRun() {
+  if (rec.state === "idle") return;
+  if (!confirm("Finish and save this run?")) return;
+  if (rec.state === "recording") { rec.accMs += Date.now() - rec.resumeAt; rec.state = "paused"; }
+  const dur = rec.accMs / 1000, dist = rec.dist, segs = rec.segs, startTs = rec.startTs;
+  endWatch(); unwake(); clearInterval(rec.timer);
+  if (dist < 50) { drop(K.draft); resetRec(); runMsg("Run was too short to save (under 50 m)."); return; }
+  const prsBefore = computePRs(load(K.runs, []));
+  const run = saveRun(startTs, dur, dist, segs);
+  if (!run) {
+    save(K.draft, { startTs, dur, dist, segs }); resetRec();
+    runMsg("Storage is full, so the run was not saved. Export your runs from History, delete old ones, then save this one from the banner above.");
+    checkDraft(); return;
   }
+  drop(K.draft); trail.setLatLngs([]); resetRec(); runMsg("Run saved.");
+  speakSummary(run, prsBefore);
+  openDetail(run.id);
+}
+function checkDraft() {
+  const d = load(K.draft, null), el = $("draft");
+  if (d && rec.state === "idle" && d.dist >= 50) { el.hidden = false; $("draft-txt").textContent = "Unfinished run found: " + fmtKm(d.dist) + " km, " + fmtTime(d.dur) + "."; }
+  else { el.hidden = true; if (d && rec.state === "idle") drop(K.draft); }
+}
+$("b-start").onclick = startRun; $("b-pause").onclick = pauseRun; $("b-resume").onclick = resumeRun; $("b-finish").onclick = finishRun;
+$("draft-save").onclick = () => {
+  const d = load(K.draft, null); if (!d) return;
+  const run = saveRun(d.startTs, d.dur, d.dist, d.segs);
+  if (run) { drop(K.draft); $("draft").hidden = true; openDetail(run.id); } else runMsg("Storage is full. Export and delete some runs first.");
 };
+$("draft-drop").onclick = () => { if (confirm("Discard the unfinished run?")) { drop(K.draft); $("draft").hidden = true; } };
+ui();
 
-function stopRun() {
-  if (BG) { if (watchId) BG.removeWatcher({ id: watchId }); } else navigator.geolocation.clearWatch(watchId);
-  watchId = null; clearInterval(tick);
-  if (wake) { wake.release().catch(() => {}); wake = null; }
-  const dur = (Date.now() - rec.t0) / 1000;
-  if (rec.dist >= 50) {
-    runs.push({ t: rec.t0, dur, dist: rec.dist, max: rec.max, path: rec.path });
-    if (!store.set(RUNS_KEY, runs)) alert("Could not save this run (storage full).");
-  }
-  const saved = rec.dist >= 50; rec = null;
-  $("track").textContent = "Start run"; $("track").classList.remove("stop");
-  if (saved) tab("stats"); else alert("Run too short to save (under 50 m).");
+// ---------- HISTORY ----------
+function tileHtml(v, l) { return '<div class="tile"><div class="v">' + v + '</div><div class="l">' + l + '</div></div>'; }
+function weeklyChart(runs) {
+  const mon = mondayOf(new Date()), weeks = [];
+  for (let i = 7; i >= 0; i--) { const d = new Date(mon); d.setDate(d.getDate() - 7 * i); weeks.push({ start: d.getTime(), km: 0 }); }
+  runs.forEach(r => { for (let i = weeks.length - 1; i >= 0; i--) if (r.start >= weeks[i].start) { weeks[i].km += r.dist / 1000; break; } });
+  const max = Math.max(5, ...weeks.map(w => w.km)), W = 320, H = 130, bw = 26, gap = (W - 8 * bw) / 9, base = 105, top = 18;
+  let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Distance per week">';
+  s += '<line x1="0" x2="' + W + '" y1="' + base + '" y2="' + base + '" style="stroke:var(--line)"/>';
+  weeks.forEach((w, i) => {
+    const x = gap + i * (bw + gap), h = (base - top) * w.km / max, y = base - h, d = new Date(w.start);
+    s += '<rect x="' + x + '" y="' + y + '" width="' + bw + '" height="' + (w.km > 0 ? Math.max(h, 2) : 0) + '" rx="5" style="fill:' + (i === 7 ? "var(--accent)" : "#35527f") + '"/>';
+    if (w.km > 0) s += '<text x="' + (x + bw / 2) + '" y="' + (y - 5) + '" text-anchor="middle" font-size="10" style="fill:var(--text)">' + w.km.toFixed(1) + '</text>';
+    s += '<text x="' + (x + bw / 2) + '" y="122" text-anchor="middle" font-size="9" style="fill:var(--muted)">' + d.getDate() + " " + d.toLocaleDateString(undefined, { month: "short" }) + '</text>';
+  });
+  return { svg: s + "</svg>", thisWeek: weeks[7].km };
 }
+function renderHistory() {
+  const runs = load(K.runs, []).sort((a, b) => b.start - a.start);
+  const totDist = runs.reduce((s, r) => s + r.dist, 0), totTime = runs.reduce((s, r) => s + r.dur, 0);
+  const longest = runs.reduce((m, r) => Math.max(m, r.dist), 0);
+  const paces = runs.filter(r => r.dist >= 1000).map(r => r.dur / (r.dist / 1000));
+  const chart = weeklyChart(runs);
+  $("h-tiles").innerHTML =
+    tileHtml(chart.thisWeek.toFixed(1) + "<small>km</small>", "This week") +
+    tileHtml((totDist / 1000).toFixed(1) + "<small>km</small>", "Total distance") +
+    tileHtml(runs.length, "Runs") +
+    tileHtml(fmtTime(totTime), "Total time") +
+    tileHtml(totDist >= 1000 ? fmtPace(totTime / (totDist / 1000)) : "--:--", "Average pace (/km)") +
+    tileHtml(paces.length ? fmtPace(Math.min(...paces)) : "--:--", "Best run pace (/km)") +
+    tileHtml(fmtKm(longest) + "<small>km</small>", "Longest run") +
+    tileHtml(runs.length ? fmtKm(totDist / runs.length) + "<small>km</small>" : "0.00<small>km</small>", "Average per run");
+  $("h-chart").innerHTML = chart.svg;
 
-// ---------- stats ----------
-function weekStart(off) {
-  const d = new Date(); d.setHours(0, 0, 0, 0);
-  d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + off * 7);
-  return d;
-}
-function sum(list) {
-  const dist = list.reduce((a, r) => a + r.dist, 0), dur = list.reduce((a, r) => a + r.dur, 0);
-  return { n: list.length, dist, dur, max: Math.max(0, ...list.map(r => r.max)) };
-}
-const card = (v, l) => `<div class="card"><b>${v}</b><span>${l}</span></div>`;
+  // weekly goal ring + streaks
+  const goal = S.goal > 0 ? S.goal : 0, wk = chart.thisWeek, frac = goal ? Math.min(1, wk / goal) : 0, C = 2 * Math.PI * 40, st = streaks(runs, goal);
+  $("h-goal").innerHTML =
+    '<svg width="104" height="104" viewBox="0 0 104 104"><circle cx="52" cy="52" r="40" fill="none" stroke-width="10" style="stroke:var(--card2)"/>' +
+    '<circle cx="52" cy="52" r="40" fill="none" stroke-width="10" stroke-linecap="round" transform="rotate(-90 52 52)" stroke-dasharray="' + (C * frac).toFixed(1) + " " + C.toFixed(1) +
+    '" style="stroke:' + (frac >= 1 ? "var(--green)" : "var(--accent)") + '"/>' +
+    '<text x="52" y="55" text-anchor="middle" font-size="20" font-weight="700" style="fill:var(--text)">' + wk.toFixed(1) + '</text>' +
+    '<text x="52" y="71" text-anchor="middle" font-size="11" style="fill:var(--muted)">km</text></svg>' +
+    '<div><div class="a">' + (goal ? (wk >= goal ? "Weekly goal reached!" : (goal - wk).toFixed(1) + " km to go") : "No weekly goal set") + '</div>' +
+    '<div class="b">' + (goal ? "Goal: " + goal + " km this week" : "Set one in Settings below") + '</div></div>';
+  $("h-streaks").innerHTML = tileHtml(st.cur + "<small>days</small>", "Day streak") + tileHtml(st.best + "<small>days</small>", "Best streak") + tileHtml(st.weeks + "<small>wks</small>", "Weeks on goal");
 
-function renderStats() {
-  const s = weekStart(weekOffset), e = new Date(s); e.setDate(e.getDate() + 7);
-  const wr = runs.filter(r => r.t >= s && r.t < e);
-  const T = sum(wr);
-  const fd = d => d.toLocaleDateString("en-ZA", { day: "numeric", month: "short" });
-  const last = new Date(e - 864e5);
-  const perDay = [0, 0, 0, 0, 0, 0, 0];
-  wr.forEach(r => perDay[(new Date(r.t).getDay() + 6) % 7] += r.dist);
-  const mx = Math.max(...perDay, 1);
-  const days = "MTWTFSS";
-  const chart = perDay.map((d, i) =>
-    `<div><small>${d ? (d / 1000).toFixed(1) : ""}</small><i style="height:${d / mx * 70}%"></i>${days[i]}</div>`).join("");
-  const list = runs.map((r, i) => ({ r, i })).sort((a, b) => b.r.t - a.r.t).slice(0, 30).map(({ r, i }) => {
-    const d = new Date(r.t);
-    return `<div class="run"><div class="t"><b>${km(r.dist)}</b> &middot; ${fmtTime(r.dur)}<br>
-      ${d.toLocaleDateString("en-ZA", { weekday: "short", day: "numeric", month: "short" })}, ${d.toLocaleTimeString("en-ZA", { hour: "2-digit", minute: "2-digit" })}<br>
-      ${fmtPace(r.dist, r.dur)} /km &middot; top ${kmh(r.max)} km/h &middot; ~${steps(r.dist)} steps</div>
-      <div style="display:flex;flex-direction:column;gap:6px"><button data-v="${i}">Map</button><button data-d="${i}">Delete</button></div></div>`;
-  }).join("") || '<div class="note">No runs yet. Start one from the Run tab.</div>';
-
-  $("stats").innerHTML = `
-    <div class="wk"><button id="wp">&lsaquo;</button><h2>${weekOffset === 0 ? "This week" : fd(s) + " – " + fd(last)}</h2><button id="wn">&rsaquo;</button></div>
-    <div class="grid">
-      ${card(km(T.dist), "Distance")}${card(T.n, "Runs")}${card(T.dur ? fmtTime(T.dur) : "0:00", "Time")}
-      ${card(fmtPace(T.dist, T.dur), "Avg min/km")}${card(kmh(T.max), "Top km/h")}${card("~" + steps(T.dist).toLocaleString("en-ZA"), "Steps")}
-    </div>
-    <div class="chart">${chart}</div>
-    <h3>Runs</h3>${list}
-    <h3>Settings</h3>
-    <div class="set">Stride length (m) <input id="stride" type="number" step="0.05" min="0.4" max="2" value="${settings.stride}"></div>
-    <div class="note">iPhone web apps cannot read the step counter, so steps are distance divided by stride length. Measure your stride over a known distance for better accuracy.</div>`;
-
-  $("wp").onclick = () => { weekOffset--; renderStats(); };
-  $("wn").onclick = () => { if (weekOffset < 0) { weekOffset++; renderStats(); } };
-  $("stride").onchange = e => { const v = parseFloat(e.target.value); if (v >= .4 && v <= 2) { settings.stride = v; store.set(SET_KEY, settings); renderStats(); } };
-  $("stats").querySelectorAll("[data-v]").forEach(b => b.onclick = () => viewRun(runs[b.dataset.v]));
-  $("stats").querySelectorAll("[data-d]").forEach(b => b.onclick = () => {
-    if (confirm("Delete this run?")) { runs.splice(+b.dataset.d, 1); store.set(RUNS_KEY, runs); renderStats(); }
+  // personal records
+  const prs = computePRs(runs), prBox = $("h-prs"); prBox.innerHTML = "";
+  [["Fastest 1 km", prs.k1, v => fmtTime(v), v => fmtPace(v) + "/km"], ["Fastest 5 km", prs.k5, v => fmtTime(v), v => fmtPace(v / 5) + "/km"],
+   ["Fastest 10 km", prs.k10, v => fmtTime(v), v => fmtPace(v / 10) + "/km"], ["Longest run", prs.longest, v => fmtKm(v) + " km", () => ""]].forEach(([label, p, main, sub]) => {
+    const el = document.createElement(p ? "button" : "div"); el.className = "runitem";
+    if (p) { el.innerHTML = '<div><div class="t">' + label + '</div><div class="s">' + fmtDate(p.start) + '</div></div><div class="d">' + main(p.v) + '<small>' + sub(p.v) + '</small></div>'; el.onclick = () => openDetail(p.id); }
+    else { el.style.color = "var(--muted)"; el.innerHTML = '<div><div class="t">' + label + '</div><div class="s">Not yet</div></div><div class="d">--</div>'; }
+    prBox.appendChild(el);
+  });
+  const list = $("h-list"); list.innerHTML = "";
+  if (!runs.length) { list.innerHTML = '<div class="muted">No runs yet. Open the Run tab and tap Start run.</div>'; return; }
+  runs.forEach(r => {
+    const b = document.createElement("button"); b.className = "runitem";
+    b.innerHTML = '<div><div class="t">' + runName(r) + '</div><div class="s">' + fmtDate(r.start) + '</div></div>' +
+      '<div class="d">' + fmtKm(r.dist) + ' km<small>' + fmtTime(r.dur) + ' · ' + fmtPace(r.dur / (r.dist / 1000)) + '/km</small></div>';
+    b.onclick = () => openDetail(r.id); list.appendChild(b);
   });
 }
 
-function viewRun(r) {
-  if (viewLayer) viewLayer.remove();
-  viewLayer = L.polyline(r.path, { color: "#34c759", weight: 5 }).addTo(map);
-  tab("route");
-  setTimeout(() => map.fitBounds(viewLayer.getBounds(), { padding: [30, 30] }), 120);
-  info("Past run: " + km(r.dist) + " in " + fmtTime(r.dur));
+// ---------- DETAIL ----------
+let dmap = null, dlayer = null, detailId = null;
+function openDetail(id) {
+  const r = load(K.runs, []).find(x => x.id === id); if (!r) return;
+  detailId = id; $("d-msg").textContent = "";
+  $("d-title").textContent = runName(r); $("d-date").textContent = fmtDate(r.start);
+  const allRuns = load(K.runs, []), prNow = computePRs(allRuns);
+  const prNames = { k1: "Fastest 1 km", k5: "Fastest 5 km", k10: "Fastest 10 km", longest: "Longest run" };
+  $("d-badges").innerHTML = allRuns.length > 1 ? Object.keys(prNames).filter(k => prNow[k] && prNow[k].id === id)
+    .map(k => '<span class="badge">Personal best · ' + prNames[k] + '</span>').join("") : "";
+  const pace = r.dur / (r.dist / 1000), splits = computeSplits(r.path);
+  const full = splits.filter(s => !s.partial), best = full.length ? Math.min(...full.map(s => s.pace)) : null;
+  $("d-tiles").innerHTML =
+    tileHtml(fmtKm(r.dist) + "<small>km</small>", "Distance") + tileHtml(fmtTime(r.dur), "Time") +
+    tileHtml(fmtPace(pace) + "<small>/km</small>", "Average pace") +
+    tileHtml((r.dist / 1000 / (r.dur / 3600)).toFixed(1) + "<small>km/h</small>", "Average speed") +
+    tileHtml(best ? fmtPace(best) + "<small>/km</small>" : "--:--", "Fastest km") +
+    tileHtml(full.length ? fmtPace(Math.max(...full.map(s => s.pace))) + "<small>/km</small>" : "--:--", "Slowest km");
+  const box = $("d-splits"); box.innerHTML = "";
+  if (!splits.length) box.innerHTML = '<div class="muted">Runs under 100 m past a kilometre have no splits yet.</div>';
+  const fastest = splits.length ? Math.min(...splits.map(s => s.pace)) : 0;
+  splits.forEach((s, i) => {
+    const row = document.createElement("div"); row.className = "split" + (!s.partial && s.pace === best ? " best" : "");
+    const w = Math.max(25, Math.round(fastest / s.pace * 100));
+    row.innerHTML = '<span class="sk">' + (s.partial ? (s.dist / 1000).toFixed(2) + " km" : "km " + (i + 1)) + '</span><div class="sbar"><i style="width:' + w + '%"></i></div><span class="sp">' + fmtPace(s.pace) + '</span>';
+    box.appendChild(row);
+  });
+  $("page-history").classList.remove("on"); $("page-detail").classList.add("on");
+  $("page-detail").scrollTop = 0;
+  setTimeout(() => {
+    if (!dmap) { dmap = L.map("dmap", { zoomControl: false }); addTiles(dmap); dlayer = L.layerGroup().addTo(dmap); }
+    dmap.invalidateSize(); dlayer.clearLayers();
+    const all = []; r.path.forEach(seg => { const ll = seg.map(q => [q[0], q[1]]); all.push(...ll); L.polyline(ll, { color: "#ef4444", weight: 5 }).addTo(dlayer); });
+    if (all.length) {
+      L.circleMarker(all[0], { radius: 7, color: "#fff", weight: 2, fillColor: "#22c55e", fillOpacity: 1 }).addTo(dlayer);
+      L.circleMarker(all[all.length - 1], { radius: 7, color: "#fff", weight: 2, fillColor: "#ef4444", fillOpacity: 1 }).addTo(dlayer);
+      dmap.fitBounds(L.latLngBounds(all), { padding: [24, 24] });
+    }
+  }, 40);
 }
+$("d-back").onclick = () => go("history");
+
+// settings controls
+$("s-voice").onchange = e => { setS("voice", e.target.checked); if (!S.voice) stopSpeech(); };
+$("s-quotes").onchange = e => setS("quotes", e.target.checked);
+$("s-goal").onchange = e => { const v = parseFloat(e.target.value); setS("goal", isFinite(v) && v >= 0 ? v : 0); renderHistory(); };
+$("c-voice").onclick = () => { setS("voice", !S.voice); if (!S.voice) stopSpeech(); };
+$("c-quotes").onclick = () => setS("quotes", !S.quotes);
+$("s-test").onclick = () => {
+  if (!synth) { $("h-msg").textContent = "This browser has no speech support."; return; }
+  stopSpeech(); say("Voice check. Kilometre 1. You have been running for 6 minutes. You are running faster than usual.", true); speakQuote(true);
+  $("h-msg").textContent = "Playing a test. If you hear nothing, turn the volume up and check the phone is not on silent.";
+};
+applySettings();
+$("d-del").onclick = () => {
+  if (!confirm("Delete this run? This cannot be undone.")) return;
+  save(K.runs, load(K.runs, []).filter(r => r.id !== detailId)); go("history");
+};
+
+// ---------- EXPORT / IMPORT ----------
+async function giveFile(name, text, type) {
+  try {
+    const file = new File([text], name, { type });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; }
+  } catch (e) { if (e && e.name === "AbortError") return; }
+  const url = URL.createObjectURL(new Blob([text], { type })), a = document.createElement("a");
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 3000);
+}
+function toGpx(r) {
+  let s = '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Morning Route" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>' + runName(r) + " " + new Date(r.start).toISOString().slice(0, 10) + "</name>";
+  r.path.forEach(seg => { s += "<trkseg>"; seg.forEach(q => { s += '<trkpt lat="' + q[0] + '" lon="' + q[1] + '"><time>' + new Date(r.start + q[2] * 1000).toISOString() + "</time></trkpt>"; }); s += "</trkseg>"; });
+  return s + "</trk></gpx>";
+}
+$("d-gpx").onclick = () => { const r = load(K.runs, []).find(x => x.id === detailId); if (r) giveFile("run-" + new Date(r.start).toISOString().slice(0, 10) + ".gpx", toGpx(r), "application/gpx+xml"); };
+$("exp-all").onclick = () => {
+  const runs = load(K.runs, []); if (!runs.length) { $("h-msg").textContent = "Nothing to export yet."; return; }
+  giveFile("morning-route-backup-" + new Date().toISOString().slice(0, 10) + ".json", JSON.stringify({ app: "morning-route", runs }), "application/json");
+};
+$("imp-all").onclick = () => $("imp-file").click();
+$("imp-file").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text()); if (!d || !Array.isArray(d.runs)) throw new Error("bad file");
+    const have = load(K.runs, []), ids = new Set(have.map(r => r.id)); let n = 0;
+    d.runs.forEach(r => { if (r && r.id && r.dist > 0 && Array.isArray(r.path) && !ids.has(r.id)) { have.push({ id: r.id, start: r.start, dur: r.dur, dist: r.dist, path: r.path }); n++; } });
+    $("h-msg").textContent = save(K.runs, have) ? "Imported " + n + " run(s)." : "Storage is full, nothing imported.";
+    renderHistory();
+  } catch (err) { $("h-msg").textContent = "That file could not be read as a Morning Route backup."; }
+};
 
 // ---------- offline support ----------
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch(() => {}); });
-}
+if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+checkDraft();
 </script>
 </body>
 </html>
